@@ -218,6 +218,8 @@ private extension StepsHistoryChartView {
     var xAxisContent: some AxisContent {
         switch store.graphCategory {
         case .week: weeklyXAxis
+        case .month: monthlyXAxis
+        case .halfYear: halfYearXAxis
         default: longTermXAxis
         }
     }
@@ -239,6 +241,30 @@ private extension StepsHistoryChartView {
                     AxisTick(stroke: StrokeStyle(lineWidth: 1))
                 }
             }
+        }
+    }
+    
+    @AxisContentBuilder
+    var monthlyXAxis: some AxisContent {
+        AxisMarks(values: .stride(by: .month)) { _ in
+            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                .foregroundStyle(.gray.opacity(0.8))
+        }
+        
+        AxisMarks(values: .stride(by: .day, count: 7)) { value in
+            if value.as(Date.self) != nil {
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel(format: .dateTime.day().locale(Locale(identifier: "ja_JP")))
+            }
+        }
+    }
+    
+    @AxisContentBuilder
+    var halfYearXAxis: some AxisContent {
+        AxisMarks(values: .stride(by: .month)) { _ in
+            AxisGridLine()
+            AxisValueLabel(format: .dateTime.month().locale(store.locale))
         }
     }
     
@@ -273,7 +299,7 @@ private extension StepsHistoryChartView {
     StepsHistoryChartView(
         store: Store(
             initialState: StepsHistoryChartFeature.State(
-                graphCategory: .week
+                graphCategory: .month
             ),
             reducer:  { StepsHistoryChartFeature() }
         )
