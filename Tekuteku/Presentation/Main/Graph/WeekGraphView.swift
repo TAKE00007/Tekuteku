@@ -3,7 +3,7 @@ import Charts
 
 
 struct WeekGraphView: View {
-    let sampleData: [DailyRecord] = MockWeeklyHistoryData.twelveWeeks
+    let sampleData: [DailyRecord] = MockStepsHistoryData.oneYear
     private let visibleDays = 7
     private let step: Double = 5000
     
@@ -12,7 +12,7 @@ struct WeekGraphView: View {
     @State private var selectedData: DailyRecord?
     @State private var scrollPosition: Date = {
         let calendar = Calendar.current
-        let lastDate = MockWeeklyHistoryData.twelveWeeks.last?.date ?? Date()
+        let lastDate = MockStepsHistoryData.oneYear.last?.date ?? Date()
         return calendar.date(byAdding: .day, value: -6, to: lastDate) ?? lastDate
     }()
     @State private var rawSelectedDate: Date?
@@ -367,115 +367,49 @@ extension Array where Element == DailyRecord {
     }
 }
 
-enum MockWeeklyHistoryData {
-    static let twelveWeeks: [DailyRecord] = [
-        record("2026-02-16", 22000),
-        record("2026-02-17", 2800),
-        record("2026-02-18", 26000),
-        record("2026-02-19", 3100),
-        record("2026-02-20", 3400),
-        record("2026-02-21", 4000),
-        record("2026-02-22", 3700),
+enum MockStepsHistoryData {
+    static let oneYear: [DailyRecord] = {
+        guard let endDate = formatter.date(from: "2026-05-10") else {
+            return []
+        }
 
-        record("2026-02-23", 2400),
-        record("2026-02-24", 3000),
-        record("2026-02-25", 27),
-        record("2026-02-26", 33),
-        record("2026-02-27", 36),
-        record("2026-02-28", 42),
-        record("2026-03-01", 39),
+        return (0..<365).compactMap { index in
+            guard let date = calendar.date(
+                byAdding: .day,
+                value: index - 364,
+                to: endDate
+            ) else {
+                return nil
+            }
 
-        record("2026-03-02", 25),
-        record("2026-03-03", 31),
-        record("2026-03-04", 29),
-        record("2026-03-05", 35),
-        record("2026-03-06", 38),
-        record("2026-03-07", 44),
-        record("2026-03-08", 41),
+            let weekday = calendar.component(.weekday, from: date)
+            let baseSteps: Double = switch weekday {
+            case 1, 7:
+                7_000
+            default:
+                4_000
+            }
+            let variation = Double((index * 1_237) % 5_000)
 
-        record("2026-03-09", 27),
-        record("2026-03-10", 32),
-        record("2026-03-11", 30),
-        record("2026-03-12", 36),
-        record("2026-03-13", 39),
-        record("2026-03-14", 46),
-        record("2026-03-15", 42),
+            return DailyRecord(
+                date: date,
+                value: baseSteps + variation
+            )
+        }
+    }()
 
-        record("2026-03-16", 29),
-        record("2026-03-17", 35),
-        record("2026-03-18", 33),
-        record("2026-03-19", 38),
-        record("2026-03-20", 41),
-        record("2026-03-21", 47),
-        record("2026-03-22", 45),
-
-        record("2026-03-23", 28),
-        record("2026-03-24", 34),
-        record("2026-03-25", 32),
-        record("2026-03-26", 37),
-        record("2026-03-27", 40),
-        record("2026-03-28", 48),
-        record("2026-03-29", 44),
-
-        record("2026-03-30", 31),
-        record("2026-03-31", 36),
-        record("2026-04-01", 34),
-        record("2026-04-02", 39),
-        record("2026-04-03", 42),
-        record("2026-04-04", 49),
-        record("2026-04-05", 46),
-
-        record("2026-04-06", 30),
-        record("2026-04-07", 37),
-        record("2026-04-08", 35),
-        record("2026-04-09", 40),
-        record("2026-04-10", 43),
-        record("2026-04-11", 50),
-        record("2026-04-12", 47),
-
-        record("2026-04-13", 33),
-        record("2026-04-14", 39),
-        record("2026-04-15", 36),
-        record("2026-04-16", 42),
-        record("2026-04-17", 45),
-        record("2026-04-18", 52),
-        record("2026-04-19", 48),
-
-        record("2026-04-20", 35),
-        record("2026-04-21", 40),
-        record("2026-04-22", 38),
-        record("2026-04-23", 44),
-        record("2026-04-24", 47),
-        record("2026-04-25", 53),
-        record("2026-04-26", 50),
-
-        record("2026-04-27", 3400),
-        record("2026-04-28", 4100),
-        record("2026-04-29", 3900),
-        record("2026-04-30", 4500),
-        record("2026-05-01", 4900),
-        record("2026-05-02", 5500),
-        record("2026-05-03", 5200),
-
-        record("2026-05-04", 10000),
-        record("2026-05-05", 4200),
-        record("2026-05-06", 4000),
-        record("2026-05-07", 4600),
-        record("2026-05-08", 5000),
-        record("2026-05-09", 5700),
-        record("2026-05-10", 5400)
-    ]
-
-    private static func record(_ dateString: String, _ value: Double) -> DailyRecord {
-        DailyRecord(date: formatter.date(from: dateString) ?? Date(), value: value)
-    }
+    private static var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
+        return calendar
+    }()
 
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.calendar = calendar
         formatter.locale = Locale(identifier: "ja_JP")
         formatter.dateFormat = "yyyy-MM-dd"
-        formatter.timeZone = TimeZone(identifier: "Asia/Tokyo")
+        formatter.timeZone = calendar.timeZone
         return formatter
     }()
 }
