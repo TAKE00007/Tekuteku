@@ -217,15 +217,15 @@ private extension StepsHistoryChartView {
     @AxisContentBuilder
     var xAxisContent: some AxisContent {
         switch store.graphCategory {
-        case .week: weeklyXAxis
-        case .month: monthlyXAxis
+        case .week: weekXAxis
+        case .month: monthXAxis
         case .halfYear: halfYearXAxis
         default: longTermXAxis
         }
     }
     
     @AxisContentBuilder
-    var weeklyXAxis: some AxisContent {
+    var weekXAxis: some AxisContent {
         AxisMarks(values: .stride(by: .day)) { value in
             if let date = value.as(Date.self) {
                 let day = shortWeekday(for: date)
@@ -245,7 +245,7 @@ private extension StepsHistoryChartView {
     }
     
     @AxisContentBuilder
-    var monthlyXAxis: some AxisContent {
+    var monthXAxis: some AxisContent {
         AxisMarks(values: .stride(by: .month)) { _ in
             AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                 .foregroundStyle(.gray.opacity(0.8))
