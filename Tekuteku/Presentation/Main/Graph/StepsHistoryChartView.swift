@@ -264,6 +264,7 @@ private extension StepsHistoryChartView {
     var halfYearXAxis: some AxisContent {
         AxisMarks(values: .stride(by: .month)) { _ in
             AxisGridLine()
+            AxisTick()
             AxisValueLabel(format: .dateTime.month().locale(store.locale))
         }
     }
@@ -299,7 +300,7 @@ private extension StepsHistoryChartView {
     StepsHistoryChartView(
         store: Store(
             initialState: StepsHistoryChartFeature.State(
-                graphCategory: .month
+                graphCategory: .halfYear
             ),
             reducer:  { StepsHistoryChartFeature() }
         )
