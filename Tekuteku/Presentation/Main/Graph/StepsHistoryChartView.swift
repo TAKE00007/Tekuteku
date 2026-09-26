@@ -83,10 +83,10 @@ struct StepsHistoryChartView: View {
     }
     
     private var chartContent: some View {
-        Chart(store.records) { data in
+        Chart(store.chartRecords) { record in
             BarMark(
-                x: .value("Day", data.date, unit: .day),
-                y: .value("Step", data.value)
+                x: .value("Period", record.interval.start..<record.interval.end),
+                y: .value("Step", record.steps)
             )
         }
         .chartScrollTargetBehavior(
@@ -168,14 +168,14 @@ struct StepsHistoryChartView: View {
             }
         }
     }
-    
+    // TODO: 週・月・半年・年で個別に対応する必要がある
     private var selectionAnnotation: some View {
         VStack(alignment: .leading) {
             Text("合計")
                 .font(.caption)
                 .foregroundStyle(.gray)
             HStack(alignment: .lastTextBaseline) {
-                let step = Int(store.selectedRecord?.value ?? 0.0)
+                let step = Int(store.selectedRecord?.steps ?? 0.0)
                 Text("\(step)")
                     .font(.title2)
                 Text("歩")
@@ -183,11 +183,34 @@ struct StepsHistoryChartView: View {
             }
             .bold()
             
-            if let selectedDate = store.selectedDate {
-                Text(selectedDate, format: Date.FormatStyle(date: .numeric, time: .none))
+            if let record = store.selectedRecord {
+                HStack(spacing: 0) {
+                    Text(
+                        record.interval.start,
+                        format: .dateTime.month().day().locale(store.locale)
+                    )
                     .font(.caption)
                     .foregroundStyle(.gray)
+                    
+                    Text(" ~ ")
+                    
+                    Text(
+                        record.interval.end,
+                        format: .dateTime.month().day().locale(store.locale) // TODO: 日本語にならないので調査
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.gray)
+                }
+
+                
+
             }
+            
+//            if let selectedDate = store.selectedDate {
+//                Text(selectedDate, format: Date.FormatStyle(date: .numeric, time: .none))
+//                    .font(.caption)
+//                    .foregroundStyle(.gray)
+//            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)

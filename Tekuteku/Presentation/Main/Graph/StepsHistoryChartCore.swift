@@ -13,15 +13,18 @@ struct StepsHistoryChartFeature {
         let graphCategory: GraphCategory
         
         var records: [DailyRecord] = []
+        var chartRecords: [ChartRecord] = []
         var visibleChart: VisibleChartSummary
 
         var scrollPosition: Date = Date()
 
         var selectedDate: Date?
-        var selectedRecord: DailyRecord? {
+        var selectedRecord: ChartRecord? {
             guard let selectedDate else { return nil }
             
-            return records.first { calendar.isDate($0.date, inSameDayAs: selectedDate) }
+            return chartRecords.first {
+                $0.interval.start <= selectedDate && selectedDate < $0.interval.end
+            }
         }
 
         init(
@@ -33,11 +36,20 @@ struct StepsHistoryChartFeature {
             self.calendar = calendar
             self.locale = locale
             self.visibleChart = VisibleChartSummary(
-                dailyRecords: [],
+                chartRecords: [],
                 interval: DateInterval(),
                 calendar: calendar,
                 locale: locale
             )
+        }
+    }
+    
+    struct ChartRecord: Identifiable, Equatable {
+        let interval: DateInterval
+        let steps: Double
+        
+        var id: Date {
+            interval.start
         }
     }
     
@@ -49,13 +61,13 @@ struct StepsHistoryChartFeature {
         let calendar: Calendar
         let locale: Locale
         
-        init(dailyRecords: [DailyRecord], interval: DateInterval, calendar: Calendar, locale: Locale) {
+        init(chartRecords: [ChartRecord], interval: DateInterval, calendar: Calendar, locale: Locale) {
             self.dateInterval = interval
             self.calendar = calendar
             self.locale = locale
-            self.averageSteps = dailyRecords.isEmpty ? 0.0 : dailyRecords.reduce(0) { $0 + $1.value } / Double(dailyRecords.count)
+            self.averageSteps = chartRecords.isEmpty ? 0.0 : chartRecords.reduce(0) { $0 + $1.steps } / Double(chartRecords.count)
             let defaultSteps: Double = 5000
-            let rawMax = dailyRecords.map(\.value).max() ?? defaultSteps
+            let rawMax = chartRecords.map(\.steps).max() ?? defaultSteps
             self.maximumSteps = max(defaultSteps, (rawMax / defaultSteps).rounded(.up) * defaultSteps)
         }
         
@@ -100,6 +112,14 @@ struct StepsHistoryChartFeature {
         case month
         case halfYear
         case year
+        
+        var aggregationComponent: Calendar.Component {
+            switch self {
+            case .week, .month: return .day
+            case .halfYear: return .weekOfYear
+            case .year: return .month
+            }
+        }
         
         func dateInterval(containing date: Date, calendar: Calendar) -> DateInterval {
             switch self {
@@ -201,7 +221,13 @@ struct StepsHistoryChartFeature {
                 defer { state.hasLoaded = true }
                 state.records = MockStepsHistoryData.oneYear // TODO: HealthKitから読み込む
                 
-                let latestDate = state.records.map(\.date).max() ?? Date()
+                state.chartRecords = makeChartRecords(
+                    from: state.records,
+                    category: state.graphCategory,
+                    calendar: state.calendar
+                )
+                
+                let latestDate = state.chartRecords.map(\.interval.end).max() ?? Date()
                 state.scrollPosition = state.graphCategory.initialScrollPosition(
                     latestDate: latestDate,
                     calendar: state.calendar
@@ -224,13 +250,49 @@ struct StepsHistoryChartFeature {
             containing: state.scrollPosition,
             calendar: state.calendar
         )
-        let visibleData = state.records.filter { interval.contains($0.date) }
+        let visibleRecords = state.chartRecords.filter { record in
+            record.interval.start < interval.end && interval.start < record.interval.end
+        }
         
         state.visibleChart = VisibleChartSummary(
-            dailyRecords: visibleData,
+            chartRecords: visibleRecords,
             interval: interval,
             calendar: state.calendar,
             locale: state.locale
         )
+    }
+    
+    private func makeChartRecords(
+        from dailyRecords: [DailyRecord],
+        category: GraphCategory,
+        calendar: Calendar
+    ) -> [ChartRecord] {
+        let component = category.aggregationComponent
+        
+        let groupedRecords = Dictionary(grouping: dailyRecords) { record in
+            calendar.dateInterval(
+                of: component,
+                for: record.date
+            )?.start ?? calendar.startOfDay(for: record.date)
+        }
+        
+        return groupedRecords
+            .compactMap { periodStart, records in
+                guard let interval = calendar.dateInterval(
+                    of: component,
+                    for: periodStart
+                ) else {
+                    return nil
+                }
+                return ChartRecord(
+                    interval: interval,
+                    steps: records.reduce(0) {
+                        $0 + $1.value
+                    }
+                )
+            }
+            .sorted {
+                $0.interval.start < $1.interval.start
+            }
     }
 }
