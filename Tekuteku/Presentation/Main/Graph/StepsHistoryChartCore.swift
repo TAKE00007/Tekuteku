@@ -182,6 +182,30 @@ struct StepsHistoryChartFeature {
 
             }
         }
+        
+        func initialChartInterval(endingAt latestDate: Date, calendar: Calendar) -> DateInterval {
+            let end = calendar.date(
+                byAdding: .day,
+                value: 1,
+                to: calendar.startOfDay(for: latestDate)
+            ) ?? latestDate
+            
+            let preloadDays: Int = switch self {
+            case .week:
+                100
+            case .month, .halfYear, .year:
+                730
+            }
+            
+            let start = calendar.date(
+                byAdding: .day,
+                value: -preloadDays,
+                to: end
+            ) ?? end
+            
+            return DateInterval(start: start, end: end)
+        }
+
     }
     
     enum Action: BindableAction {
@@ -221,13 +245,20 @@ struct StepsHistoryChartFeature {
                 defer { state.hasLoaded = true }
                 state.records = MockStepsHistoryData.oneYear // TODO: HealthKitから読み込む
                 
-                state.chartRecords = makeChartRecords(
+                guard let latestDate = state.records.map(\.date).max() else {
+                    state.chartRecords = []
+                    return .none
+                }
+                
+                let chartInterval = state.graphCategory.initialChartInterval(endingAt: latestDate, calendar: state.calendar)
+                
+                state.chartRecords = makeVisibleChartRecords(
                     from: state.records,
                     category: state.graphCategory,
+                    chartInterval: chartInterval,
                     calendar: state.calendar
                 )
                 
-                let latestDate = state.chartRecords.map(\.interval.end).max() ?? Date()
                 state.scrollPosition = state.graphCategory.initialScrollPosition(
                     latestDate: latestDate,
                     calendar: state.calendar
@@ -294,5 +325,23 @@ struct StepsHistoryChartFeature {
             .sorted {
                 $0.interval.start < $1.interval.start
             }
+    }
+    
+    private func makeVisibleChartRecords(
+        from dailyRecords: [DailyRecord],
+        category: GraphCategory,
+        chartInterval: DateInterval,
+        calendar: Calendar
+    ) -> [ChartRecord] {
+        let allChartRecords = makeChartRecords(
+            from: dailyRecords,
+            category: category,
+            calendar: calendar
+        )
+        
+        return allChartRecords.filter { record in
+            record.interval.intersects(chartInterval)
+        }
+        
     }
 }
