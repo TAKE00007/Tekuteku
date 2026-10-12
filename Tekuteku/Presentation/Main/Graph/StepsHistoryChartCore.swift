@@ -26,6 +26,8 @@ struct StepsHistoryChartFeature {
                 $0.interval.start <= selectedDate && selectedDate < $0.interval.end
             }
         }
+        var isLoadingOlderRecords = false
+        var chartDataInterval: DateInterval?
 
         init(
             graphCategory: GraphCategory,
@@ -214,6 +216,8 @@ struct StepsHistoryChartFeature {
         case task
         case updateVisibleSummary
         case selectionCleared
+        case scrollingSettled
+        case loadOlderChartRecords
     }
 
     @Dependency(\.continuousClock) var clock
@@ -230,7 +234,7 @@ struct StepsHistoryChartFeature {
             case .binding(\.scrollPosition):
                 return .run { send in
                     try await clock.sleep(for: .milliseconds(150)) // TODO: 後で調整する
-                    await send(.updateVisibleSummary)
+                    await send(.scrollingSettled)
                 }
                 .cancellable(
                     id: CancelID.updateVisibleSummary,
@@ -252,6 +256,8 @@ struct StepsHistoryChartFeature {
                 
                 let chartInterval = state.graphCategory.initialChartInterval(endingAt: latestDate, calendar: state.calendar)
                 
+                state.chartDataInterval = chartInterval
+                
                 state.chartRecords = makeVisibleChartRecords(
                     from: state.records,
                     category: state.graphCategory,
@@ -268,6 +274,40 @@ struct StepsHistoryChartFeature {
                 return .none
             case .updateVisibleSummary:
                 updateVisibleChart(&state)
+                return .none
+            case .scrollingSettled:
+                updateVisibleChart(&state)
+                
+                guard shouldLoadOlderRecords(state: state) else {
+                    return .none
+                }
+                
+                return .send(.loadOlderChartRecords)
+            case .loadOlderChartRecords:
+                guard !state.isLoadingOlderRecords,
+                      let currentInterval = state.chartDataInterval
+                else {
+                    return .none
+                }
+                
+                state.isLoadingOlderRecords = true
+                defer { state.isLoadingOlderRecords = false }
+                
+                let requestedStart = state.calendar.date(
+                    byAdding: .day,
+                    value: -100,
+                    to: currentInterval.start
+                ) ?? currentInterval.start
+                
+                let earliestRecordData = state.records.map(\.date).min() ?? requestedStart
+                let newStart = max(requestedStart, state.calendar.startOfDay(for: earliestRecordData))
+                let newInterval = DateInterval(start: newStart, end: currentInterval.end)
+                state.chartRecords = makeVisibleChartRecords(
+                    from: state.records,
+                    category: state.graphCategory,
+                    chartInterval: newInterval,
+                    calendar: state.calendar
+                )
                 return .none
             case .selectionCleared:
                 state.selectedDate = nil
@@ -344,4 +384,25 @@ struct StepsHistoryChartFeature {
         }
         
     }
+    
+    private func shouldLoadOlderRecords(state: State) -> Bool {
+        guard
+            !state.isLoadingOlderRecords,
+            let currentInterval = state.chartDataInterval,
+            let thresholdDate = state.calendar.date(
+                byAdding: .day,
+                value: 30,
+                to: currentInterval.start
+            ),
+            let earliestRecordDate = state.records.map(\.date).min()
+        else {
+            return false
+        }
+        
+        let hasOlderRecords = earliestRecordDate < currentInterval.start
+        
+        return hasOlderRecords && state.scrollPosition <= thresholdDate
+    }
 }
+
+//extension Array where Element == 

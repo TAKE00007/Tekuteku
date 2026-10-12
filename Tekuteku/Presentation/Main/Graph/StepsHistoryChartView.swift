@@ -323,7 +323,7 @@ private extension StepsHistoryChartView {
     StepsHistoryChartView(
         store: Store(
             initialState: StepsHistoryChartFeature.State(
-                graphCategory: .halfYear
+                graphCategory: .week
             ),
             reducer:  { StepsHistoryChartFeature() }
         )
