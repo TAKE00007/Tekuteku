@@ -251,7 +251,7 @@ private extension StepsHistoryChartView {
     var weekXAxis: some AxisContent {
         AxisMarks(values: .stride(by: .day)) { value in
             if let date = value.as(Date.self) {
-                let day = shortWeekday(for: date)
+                let day = date.formatted(DateFormatting.narrowWeekday)
                 if day != "月" {
                     AxisGridLine()
                     AxisValueLabel {
