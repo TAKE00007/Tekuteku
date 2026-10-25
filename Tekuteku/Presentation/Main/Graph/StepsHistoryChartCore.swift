@@ -123,6 +123,38 @@ struct StepsHistoryChartFeature {
             }
         }
         
+        // ローカルで保持しておくサイズ
+        var cacheDuration: Int {
+            switch self {
+            case .week: return 1 // 年
+            case .month: return 5 // 年
+            case .halfYear: return 20 // 年
+            case .year: return 20 // 年
+            }
+        }
+        
+        // windowサイズ
+        var chartWindowDuration: Int {
+            switch self {
+            case .week: return 3 // 月
+            case .month: return 6 // 月
+            case .halfYear: return 3 // 年
+            case .year: return 10 // 年
+            }
+        }
+        
+        // windowを移動させる量
+        var shiftDuration: Int {
+            switch self {
+            case .week: return 1 // 月
+            case .month: return 1 // 月
+            case .halfYear: return 1 // 年
+            case .year: return 5 // 年
+            }
+        }
+        
+        
+        
         func dateInterval(containing date: Date, calendar: Calendar) -> DateInterval {
             switch self {
             case .week:
