@@ -108,6 +108,11 @@ struct StepsHistoryChartFeature {
         }
         
     }
+    
+    struct PeriodLength: Equatable {
+        let value: Int
+        let component: Calendar.Component
+    }
 
     enum GraphCategory {
         case week
@@ -124,12 +129,12 @@ struct StepsHistoryChartFeature {
         }
         
         // ローカルで保持しておくサイズ
-        var cacheDuration: Int {
+        var cacheDuration: PeriodLength {
             switch self {
-            case .week: return 1 // 年
-            case .month: return 5 // 年
-            case .halfYear: return 20 // 年
-            case .year: return 20 // 年
+            case .week: return PeriodLength(value: 1, component: .year)
+            case .month: return PeriodLength(value: 5, component: .year)
+            case .halfYear: return PeriodLength(value: 20, component: .year)
+            case .year: return PeriodLength(value: 20, component: .year)
             }
         }
         
@@ -224,16 +229,9 @@ struct StepsHistoryChartFeature {
                 to: calendar.startOfDay(for: latestDate)
             ) ?? latestDate
             
-            let preloadDays: Int = switch self {
-            case .week:
-                100
-            case .month, .halfYear, .year:
-                730
-            }
-            
             let start = calendar.date(
-                byAdding: .day,
-                value: -preloadDays,
+                byAdding: self.cacheDuration.component, // TODO: 改善の余地があれば整える
+                value: self.cacheDuration.value,
                 to: end
             ) ?? end
             
