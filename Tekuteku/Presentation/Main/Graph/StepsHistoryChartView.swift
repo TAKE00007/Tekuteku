@@ -93,7 +93,7 @@ struct StepsHistoryChartView: View {
             .valueAligned(matching: DateComponents(hour: 0))
         )
         .chartXSelection(value: $store.selectedDate)
-        .chartScrollPosition(x: $store.scrollPosition)
+        .chartScrollPosition(x: $store.currentScrollPosition)
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: store.visibleChart.dateInterval.duration)
         .chartXAxis {

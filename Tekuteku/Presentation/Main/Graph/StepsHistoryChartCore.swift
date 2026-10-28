@@ -16,7 +16,7 @@ struct StepsHistoryChartFeature {
         var chartRecords: [ChartRecord] = []
         var visibleChart: VisibleChartSummary
 
-        var scrollPosition: Date = Date()
+        var currentScrollPosition: Date = Date()
 
         var selectedDate: Date?
         var selectedRecord: ChartRecord? {
@@ -262,7 +262,7 @@ struct StepsHistoryChartFeature {
         
         Reduce { state, action in
             switch action {
-            case .binding(\.scrollPosition):
+            case .binding(\.currentScrollPosition):
                 return .run { send in
                     try await clock.sleep(for: .milliseconds(150)) // TODO: 後で調整する
                     await send(.scrollingSettled)
@@ -298,7 +298,7 @@ struct StepsHistoryChartFeature {
                     record.interval.intersects(chartInterval)
                 }
                 
-                state.scrollPosition = state.graphCategory.initialScrollPosition(
+                state.currentScrollPosition = state.graphCategory.initialScrollPosition(
                     latestDate: latestDate,
                     calendar: state.calendar
                 )
@@ -347,9 +347,10 @@ struct StepsHistoryChartFeature {
         }
     }
     
+    // 画面上に表示されているグラフを識別する
     private func updateVisibleChart(_ state: inout State) {
         let interval = state.graphCategory.dateInterval(
-            containing: state.scrollPosition,
+            containing: state.currentScrollPosition,
             calendar: state.calendar
         )
         let visibleRecords = state.chartRecords.filter { record in
@@ -432,7 +433,7 @@ struct StepsHistoryChartFeature {
         
         let hasOlderRecords = earliestRecordDate < currentInterval.start
         
-        return hasOlderRecords && state.scrollPosition <= thresholdDate
+        return hasOlderRecords && state.currentScrollPosition <= thresholdDate
     }
 }
 
