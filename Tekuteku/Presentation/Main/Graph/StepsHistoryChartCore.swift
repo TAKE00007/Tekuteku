@@ -17,6 +17,7 @@ struct StepsHistoryChartFeature {
         var visibleChart: VisibleChartSummary
 
         var currentScrollPosition: Date = Date()
+        var previousScrollPosition: Date?
 
         var selectedDate: Date?
         var selectedRecord: ChartRecord? {
@@ -241,6 +242,11 @@ struct StepsHistoryChartFeature {
 
     }
     
+    enum Direction {
+        case left
+        case right
+    }
+    
     enum Action: BindableAction {
         case binding(BindingAction<State>)
         
@@ -249,6 +255,7 @@ struct StepsHistoryChartFeature {
         case selectionCleared
         case scrollingSettled
         case loadOlderChartRecords
+        case shiftWindow(Direction)
     }
 
     @Dependency(\.continuousClock) var clock
@@ -310,12 +317,39 @@ struct StepsHistoryChartFeature {
                 return .none
             case .scrollingSettled:
                 updateVisibleChart(&state)
+                let currentPosition = state.currentScrollPosition
+                defer { state.previousScrollPosition = currentPosition} // スクロールが終わった後に今の位置を保存
                 
-                guard shouldLoadOlderRecords(state: state) else {
+                guard
+                    let previousPosition = state.previousScrollPosition,
+                    let currentInterval = state.chartDataInterval
+                        else {
                     return .none
                 }
                 
-                return .send(.loadOlderChartRecords)
+                
+                let midpoint = currentInterval.start.addingTimeInterval(
+                    currentInterval.duration / 2
+                )
+                
+                if previousPosition < midpoint && currentPosition >= midpoint {
+                    return .send(.shiftWindow(.right))
+                }
+                
+                
+                if previousPosition > midpoint && currentPosition <= midpoint {
+                    return .send(.shiftWindow(.left))
+                }
+                
+                return .none
+            case .shiftWindow(let direction):
+                // sortRecordsからchartRecordsに代入する
+                switch direction {
+                case .left: print("left")
+                case .right: print("right")
+                }
+                
+                return .none
             case .loadOlderChartRecords:
                 guard !state.isLoadingOlderRecords,
                       let currentInterval = state.chartDataInterval
