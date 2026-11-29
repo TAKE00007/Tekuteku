@@ -347,7 +347,6 @@ struct StepsHistoryChartFeature {
             case .scrollingSettled:
                 updateVisibleChart(&state)
                 
-                let currentPosition = state.currentScrollPosition
                 defer { state.extendedDirection = nil }
                 
                 guard
