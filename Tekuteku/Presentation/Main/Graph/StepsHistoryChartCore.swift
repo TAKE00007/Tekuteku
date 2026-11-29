@@ -18,7 +18,6 @@ struct StepsHistoryChartFeature {
         var visibleChart: VisibleChartSummary
 
         var currentScrollPosition: Date = Date()
-        var previousScrollPosition: Date?
 
         var selectedDate: Date?
         var selectedRecord: ChartRecord? {
@@ -336,7 +335,6 @@ struct StepsHistoryChartFeature {
                     latestDate: latestDate,
                     calendar: state.calendar
                 )
-                state.previousScrollPosition = state.currentScrollPosition
                 
                 updateVisibleChart(&state)
                 return .none
@@ -347,10 +345,7 @@ struct StepsHistoryChartFeature {
                 updateVisibleChart(&state)
                 
                 let currentPosition = state.currentScrollPosition
-                defer {
-                    state.previousScrollPosition = currentPosition // スクロールが終わった後に今の位置を保存
-                    state.extendedDirection = nil
-                }
+                defer { state.extendedDirection = nil }
                 
                 guard
                     let direction = state.extendedDirection,
