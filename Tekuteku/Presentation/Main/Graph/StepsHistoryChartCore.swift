@@ -481,22 +481,4 @@ struct StepsHistoryChartFeature {
                 $0.interval.start < $1.interval.start
             }
     }
-    
-    private func makeVisibleChartRecords(
-        from dailyRecords: [DailyRecord],
-        category: GraphCategory,
-        chartInterval: DateInterval,
-        calendar: Calendar
-    ) -> [ChartRecord] {
-        let allChartRecords = makeChartRecords(
-            from: dailyRecords,
-            category: category,
-            calendar: calendar
-        )
-        
-        return allChartRecords.filter { record in
-            record.interval.intersects(chartInterval)
-        }
-        
-    }
 }
