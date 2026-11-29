@@ -184,33 +184,43 @@ struct StepsHistoryChartView: View {
             .bold()
             
             if let record = store.selectedRecord {
-                HStack(spacing: 0) {
+                let displayEnd = displayEndDate(for: record.interval)
+                if store.calendar.isDate(record.interval.start,inSameDayAs: displayEnd) {
+                    // 1日分なら開始日だけ表示
                     Text(
                         record.interval.start,
-                        format: .dateTime.month().day().locale(store.locale)
+                        format: .dateTime
+                            .month()
+                            .day()
+                            .locale(store.locale)
                     )
                     .font(.caption)
                     .foregroundStyle(.gray)
-                    
-                    Text(" ~ ")
-                    
-                    Text(
-                        record.interval.end,
-                        format: .dateTime.month().day().locale(store.locale) // TODO: 日本語にならないので調査
-                    )
+                } else {
+                    // 複数日なら範囲表示
+                    HStack(spacing: 0) {
+                        Text(
+                            record.interval.start,
+                            format: .dateTime
+                                .month()
+                                .day()
+                                .locale(store.locale)
+                        )
+
+                        Text(" ~ ")
+
+                        Text(
+                            displayEnd,
+                            format: .dateTime
+                                .month()
+                                .day()
+                                .locale(store.locale)
+                        )
+                    }
                     .font(.caption)
                     .foregroundStyle(.gray)
                 }
-
-                
-
             }
-            
-//            if let selectedDate = store.selectedDate {
-//                Text(selectedDate, format: Date.FormatStyle(date: .numeric, time: .none))
-//                    .font(.caption)
-//                    .foregroundStyle(.gray)
-//            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -233,6 +243,14 @@ struct StepsHistoryChartView: View {
         }
 
         return (startX + endX) / 2
+    }
+    
+    private func displayEndDate(for interval: DateInterval) -> Date {
+        store.calendar.date(
+            byAdding: .day,
+            value: -1,
+            to: interval.end
+        ) ?? interval.start
     }
 }
 
