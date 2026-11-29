@@ -7,6 +7,7 @@ struct StepsHistoryChartFeature {
     @ObservableState
     struct State: Equatable {
         var hasLoaded = false
+        var extendedDirection: Direction? // データがchartWindowに追加されたか
         
         let calendar: Calendar
         let locale: Locale
@@ -150,12 +151,12 @@ struct StepsHistoryChartFeature {
         }
         
         // windowを移動させる量
-        var shiftDuration: Int {
+        var shiftDuration: PeriodLength {
             switch self {
-            case .week: return 1 // 月
-            case .month: return 1 // 月
-            case .halfYear: return 1 // 年
-            case .year: return 5 // 年
+            case .week: return PeriodLength(value: 1, component: .month)
+            case .month: return PeriodLength(value: 1, component: .month)
+            case .halfYear: return PeriodLength(value: 1, component: .year)
+            case .year: return PeriodLength(value: 5, component: .year)
             }
         }
         
@@ -254,7 +255,6 @@ struct StepsHistoryChartFeature {
         case updateVisibleSummary
         case selectionCleared
         case scrollingSettled
-        case loadOlderChartRecords
         case shiftWindow(Direction)
     }
 
@@ -270,13 +270,40 @@ struct StepsHistoryChartFeature {
         Reduce { state, action in
             switch action {
             case .binding(\.currentScrollPosition):
-                return .run { send in
-                    try await clock.sleep(for: .milliseconds(150)) // TODO: 後で調整する
-                    await send(.scrollingSettled)
+                // windowの左端と右端を求める
+                guard let currentInterval = state.chartDataInterval else { return .none }
+                let leftEdge = currentInterval.start
+                let rightEdge = currentInterval.end
+                
+                //  TODO: 閾値を決める
+                // windowをずらす両端の閾値を決める
+                let shiftDuration = state.graphCategory.shiftDuration
+                let leftThreshold = state.calendar.date(byAdding: shiftDuration.component, value: shiftDuration.value, to: leftEdge)!
+                let rightThreshold = state.calendar.date(byAdding: shiftDuration.component, value: -shiftDuration.value, to: rightEdge)!
+                
+                let visibleInterval = state.graphCategory.dateInterval(containing: state.currentScrollPosition, calendar: state.calendar)
+            
+                var direction: Direction?
+                // TODO: ここで先に存在するか求める
+                if visibleInterval.start <= leftThreshold {
+                    direction = .left
+                } else if visibleInterval.end >= rightThreshold {
+                    direction = .right
                 }
-                .cancellable(
-                    id: CancelID.updateVisibleSummary,
-                    cancelInFlight: true
+                
+                return .merge(
+                    direction.map {
+                        .send(.shiftWindow($0))
+                    } ?? .none,
+                    .run { send in
+                        try await clock.sleep(for: .milliseconds(150)) // TODO: 後で調整する
+                        await send(.scrollingSettled)
+                    }
+                    .cancellable(
+                        id: CancelID.updateVisibleSummary,
+                        cancelInFlight: true
+                    )
+
                 )
             case .binding(\.selectedDate):
                 return .none
@@ -286,7 +313,7 @@ struct StepsHistoryChartFeature {
                 guard !state.hasLoaded else { return .none }
                 defer { state.hasLoaded = true }
                 state.sourceRecords = makeChartRecords(
-                    from: MockStepsHistoryData.oneYear,
+                    from: MockStepsHistoryData.tenYear,
                     category: state.graphCategory,
                     calendar: state.calendar
                 ) // TODO: HealthKitから読み込む
@@ -309,6 +336,7 @@ struct StepsHistoryChartFeature {
                     latestDate: latestDate,
                     calendar: state.calendar
                 )
+                state.previousScrollPosition = state.currentScrollPosition
                 
                 updateVisibleChart(&state)
                 return .none
@@ -317,61 +345,87 @@ struct StepsHistoryChartFeature {
                 return .none
             case .scrollingSettled:
                 updateVisibleChart(&state)
+                
                 let currentPosition = state.currentScrollPosition
-                defer { state.previousScrollPosition = currentPosition} // スクロールが終わった後に今の位置を保存
+                defer {
+                    state.previousScrollPosition = currentPosition // スクロールが終わった後に今の位置を保存
+                    state.extendedDirection = nil
+                }
                 
                 guard
-                    let previousPosition = state.previousScrollPosition,
+                    let direction = state.extendedDirection,
                     let currentInterval = state.chartDataInterval
-                        else {
-                    return .none
+                else { return .none }
+
+                let windowDuration = state.graphCategory.chartWindowDuration
+                switch direction {
+                case .left:
+                    let start = currentInterval.start
+                    let end = state.calendar.date(
+                        byAdding: windowDuration.component,
+                        value: -windowDuration.value,
+                        to: start
+                    )!
+                    let newInterval = DateInterval(start: start, end: end)
+                    state.chartRecords.removeAll {
+                        newInterval.end <= $0.interval.start
+                    }
+                    state.chartDataInterval = newInterval
+                case .right:
+                    let end = currentInterval.end
+                    let start = state.calendar.date(
+                        byAdding: windowDuration.component,
+                        value: windowDuration.value,
+                        to: end
+                    )!
+                    let newInterval = DateInterval(start: start, end: end)
+                    state.chartRecords.removeAll {
+                        $0.interval.end <= newInterval.start
+                    }
+                    state.chartDataInterval = newInterval
                 }
-                
-                
-                let midpoint = currentInterval.start.addingTimeInterval(
-                    currentInterval.duration / 2
-                )
-                
-                if previousPosition < midpoint && currentPosition >= midpoint {
-                    return .send(.shiftWindow(.right))
-                }
-                
-                
-                if previousPosition > midpoint && currentPosition <= midpoint {
-                    return .send(.shiftWindow(.left))
-                }
-                
                 return .none
             case .shiftWindow(let direction):
-                // sortRecordsからchartRecordsに代入する
+                guard let currentInterval = state.chartDataInterval else { return .none }
+                
+                let shiftDuration = state.graphCategory.shiftDuration
                 switch direction {
-                case .left: print("left")
-                case .right: print("right")
-                }
-                
-                return .none
-            case .loadOlderChartRecords:
-                guard !state.isLoadingOlderRecords,
-                      let currentInterval = state.chartDataInterval
-                else {
-                    return .none
-                }
-                
-                state.isLoadingOlderRecords = true
-                defer { state.isLoadingOlderRecords = false }
-                
-                let requestedStart = state.calendar.date(
-                    byAdding: .day,
-                    value: -100,
-                    to: currentInterval.start
-                ) ?? currentInterval.start
-                
-                let earliestRecordData = state.sourceRecords.map(\.interval.start).min() ?? requestedStart
-                let newStart = max(requestedStart, earliestRecordData)
-                let newInterval = DateInterval(start: newStart, end: currentInterval.end)
-                // TODO: 年・半年の時はデータが存在しない可能性があるので、0歩で穴埋めする必要がある
-                state.chartRecords = state.sourceRecords.filter { record in
-                    record.interval.intersects(newInterval)
+                case .left:
+                    guard
+                        let newStart = state.calendar.date(
+                            byAdding: shiftDuration.component,
+                            value: -shiftDuration.value,
+                            to: currentInterval.start
+                        )
+                    else {
+                        return .none
+                    }
+                    let additionalRecords = state.sourceRecords.filter {
+                        newStart <= $0.interval.start && $0.interval.start <  currentInterval.start
+                    }
+                    guard !additionalRecords.isEmpty else { return .none } //追加分のデータが存在するか確認する
+                    state.chartRecords = additionalRecords + state.chartRecords
+                    
+                    state.extendedDirection = direction // 追加したことを示す
+
+                    state.chartDataInterval = DateInterval(start: newStart, end: currentInterval.end)
+                case .right:
+                    guard
+                        let newEnd = state.calendar.date(
+                            byAdding: shiftDuration.component,
+                            value: shiftDuration.value,
+                            to: currentInterval.end
+                        )
+                    else {
+                        return .none
+                    }
+                    let additionalRecords = state.sourceRecords.filter {
+                        currentInterval.end <= $0.interval.start && $0.interval.start <  newEnd
+                    }
+                    guard !additionalRecords.isEmpty else { return .none } //追加分のデータが存在するか確認する
+                    state.chartRecords += additionalRecords
+                    state.extendedDirection = direction // 追加したことを示す
+                    state.chartDataInterval = DateInterval(start: currentInterval.start, end: newEnd)
                 }
                 return .none
             case .selectionCleared:
@@ -398,7 +452,7 @@ struct StepsHistoryChartFeature {
             locale: state.locale
         )
     }
-    
+
     private func makeChartRecords(
         from dailyRecords: [DailyRecord],
         category: GraphCategory,
@@ -450,25 +504,4 @@ struct StepsHistoryChartFeature {
         }
         
     }
-    
-    private func shouldLoadOlderRecords(state: State) -> Bool {
-        guard
-            !state.isLoadingOlderRecords,
-            let currentInterval = state.chartDataInterval,
-            let thresholdDate = state.calendar.date(
-                byAdding: .day,
-                value: 30,
-                to: currentInterval.start
-            ),
-            let earliestRecordDate = state.sourceRecords.map(\.interval.start).min()
-        else {
-            return false
-        }
-        
-        let hasOlderRecords = earliestRecordDate < currentInterval.start
-        
-        return hasOlderRecords && state.currentScrollPosition <= thresholdDate
-    }
 }
-
-//extension Array where Element == 
