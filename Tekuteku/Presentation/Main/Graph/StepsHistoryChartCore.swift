@@ -439,6 +439,8 @@ struct StepsHistoryChartFeature {
             containing: state.currentScrollPosition,
             calendar: state.calendar
         )
+        
+        // TODO: 共通化
         let visibleRecords = state.chartRecords.filter { record in
             record.interval.start < interval.end && interval.start < record.interval.end
         }
