@@ -330,6 +330,9 @@ struct StepsHistoryChartFeature {
                 state.chartRecords = state.sourceRecords.filter { record in
                     record.interval.intersects(chartInterval)
                 }
+                state.chartRecords = state.sourceRecords.filter {
+                    $0.interval.start < chartInterval.end && chartInterval.start < $0.interval.end
+                }
                 
                 state.currentScrollPosition = state.graphCategory.initialScrollPosition(
                     latestDate: latestDate,
