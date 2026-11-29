@@ -45,5 +45,5 @@ struct SampleBarGraphWithScroll: View {
 }
 
 #Preview {
-    SampleBarGraphWithScroll(records: MockStepsHistoryData.oneYear)
+    SampleBarGraphWithScroll(records: MockStepsHistoryData.tenYear)
 }

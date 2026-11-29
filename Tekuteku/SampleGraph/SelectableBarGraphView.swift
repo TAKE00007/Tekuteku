@@ -10,7 +10,7 @@ struct SelectableBarGraphView: View {
     @State private var selectedRecord: DailyRecord?
     @State private var chartFrame: CGRect = .zero
 
-    init(records: [DailyRecord] = MockStepsHistoryData.oneYear) {
+    init(records: [DailyRecord] = MockStepsHistoryData.tenYear) {
         self.records = records
 
         let calendar = Calendar.current

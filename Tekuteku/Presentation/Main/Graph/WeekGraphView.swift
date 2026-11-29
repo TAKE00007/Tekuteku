@@ -3,7 +3,7 @@ import Charts
 
 
 struct WeekGraphView: View {
-    let sampleData: [DailyRecord] = MockStepsHistoryData.oneYear
+    let sampleData: [DailyRecord] = MockStepsHistoryData.tenYear
     private let visibleDays = 7
     private let step: Double = 5000
     
@@ -12,7 +12,7 @@ struct WeekGraphView: View {
     @State private var selectedData: DailyRecord?
     @State private var scrollPosition: Date = {
         let calendar = Calendar.current
-        let lastDate = MockStepsHistoryData.oneYear.last?.date ?? Date()
+        let lastDate = MockStepsHistoryData.tenYear.last?.date ?? Date()
         return calendar.date(byAdding: .day, value: -6, to: lastDate) ?? lastDate
     }()
     @State private var rawSelectedDate: Date?
@@ -368,16 +368,29 @@ extension Array where Element == DailyRecord {
 }
 
 enum MockStepsHistoryData {
-    static let oneYear: [DailyRecord] = {
-        guard let endDate = formatter.date(from: "2026-05-10") else {
+    static let tenYear: [DailyRecord] = {
+        guard
+            let endDate = formatter.date(from: "2026-05-10"),
+            let startDate = calendar.date(
+                byAdding: .year,
+                value: -10,
+                to: endDate
+            )
+        else {
             return []
         }
 
-        return (0..<365).compactMap { index in
+        let dayCount = calendar.dateComponents(
+            [.day],
+            from: startDate,
+            to: endDate
+        ).day ?? 0
+
+        return (0...dayCount).compactMap { index in
             guard let date = calendar.date(
                 byAdding: .day,
-                value: index - 364,
-                to: endDate
+                value: index,
+                to: startDate
             ) else {
                 return nil
             }
