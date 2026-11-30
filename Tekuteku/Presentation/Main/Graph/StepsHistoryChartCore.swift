@@ -189,36 +189,34 @@ struct StepsHistoryChartFeature {
         }
         
         func initialScrollPosition(
-            latestDate: Date,
+            latestInterval: DateInterval,
             calendar: Calendar
         ) ->  Date {
-            let latestDay = calendar.startOfDay(for: latestDate)
-            
             switch self {
             case .week:
                 return calendar.date(
                     byAdding: .day,
                     value: -6,
-                    to: latestDay
-                ) ?? latestDay
+                    to: latestInterval.start
+                ) ?? latestInterval.start
             case .month:
                 return calendar.date(
                     byAdding: .day,
                     value: -29,
-                    to: latestDay
-                ) ?? latestDay
+                    to: latestInterval.start
+                ) ?? latestInterval.start
             case .halfYear:
                 return calendar.date(
                     byAdding: .month,
                     value: -6,
-                    to: latestDay
-                ) ?? latestDay
+                    to: latestInterval.end
+                ) ?? latestInterval.end
             case .year:
                 return calendar.date(
                     byAdding: .year,
                     value: -1,
-                    to: latestDay
-                ) ?? latestDay
+                    to: latestInterval.end
+                ) ?? latestInterval.end
 
             }
         }
@@ -330,7 +328,7 @@ struct StepsHistoryChartFeature {
                 }
                 
                 state.currentScrollPosition = state.graphCategory.initialScrollPosition(
-                    latestDate: latestDate.interval.start,
+                    latestInterval: latestDate.interval,
                     calendar: state.calendar
                 )
                 
