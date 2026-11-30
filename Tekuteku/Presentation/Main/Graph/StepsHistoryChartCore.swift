@@ -225,11 +225,7 @@ struct StepsHistoryChartFeature {
         
         // TODO: リネーム, 最初のchartRecordsの範囲を決める
         func initialChartInterval(endingAt latestDate: Date, calendar: Calendar) -> DateInterval {
-            let end = calendar.date(
-                byAdding: .day,
-                value: 1,
-                to: calendar.startOfDay(for: latestDate)
-            ) ?? latestDate
+            let end = calendar.startOfDay(for: latestDate)
             
             let start = calendar.date(
                 byAdding: self.chartWindowDuration.component, // TODO: 改善の余地があれば整える
@@ -317,12 +313,14 @@ struct StepsHistoryChartFeature {
                     calendar: state.calendar
                 ) // TODO: HealthKitから読み込む
                 
-                guard let latestDate = state.sourceRecords.map(\.interval.end).max() else {
-                    state.chartRecords = []
+                guard let latestDate = state.sourceRecords.last else {
                     return .none
                 }
                 
-                let chartInterval = state.graphCategory.initialChartInterval(endingAt: latestDate, calendar: state.calendar)
+                let chartInterval = state.graphCategory.initialChartInterval(
+                    endingAt: latestDate.interval.end,
+                    calendar: state.calendar
+                )
                 
                 state.chartDataInterval = chartInterval
                 
@@ -335,7 +333,7 @@ struct StepsHistoryChartFeature {
                 }
                 
                 state.currentScrollPosition = state.graphCategory.initialScrollPosition(
-                    latestDate: latestDate,
+                    latestDate: latestDate.interval.start,
                     calendar: state.calendar
                 )
                 
