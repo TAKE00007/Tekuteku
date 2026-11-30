@@ -325,9 +325,6 @@ struct StepsHistoryChartFeature {
                 state.chartDataInterval = chartInterval
                 
                 // TODO: 年・半年の時はデータが存在しない可能性があるので、0歩で穴埋めする必要がある
-                state.chartRecords = state.sourceRecords.filter { record in
-                    record.interval.intersects(chartInterval)
-                }
                 state.chartRecords = state.sourceRecords.filter {
                     $0.interval.start < chartInterval.end && chartInterval.start < $0.interval.end
                 }
