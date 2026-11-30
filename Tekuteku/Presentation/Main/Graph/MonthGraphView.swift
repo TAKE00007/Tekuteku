@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 struct MonthGraphView: View {
-    let sampleData: [DailyRecord] = MockWeeklyHistoryData.twelveWeeks
+    let sampleData: [DailyRecord] = MockStepsHistoryData.tenYear
     private let visibleMonth = 1
     private let step: Double = 5000
     private static let calendar = Calendar.current
@@ -13,7 +13,7 @@ struct MonthGraphView: View {
     @State private var rawSelectedDate: Date?
     @State private var selectedData: DailyRecord?
     @State private var scrollPosition: Date = {
-        let lastDate = MockWeeklyHistoryData.twelveWeeks.last?.date ?? Date()
+        let lastDate = MockStepsHistoryData.tenYear.last?.date ?? Date()
         return calendar.date(byAdding: .day, value: -29, to: lastDate) ?? lastDate
     }()
     

@@ -83,17 +83,17 @@ struct StepsHistoryChartView: View {
     }
     
     private var chartContent: some View {
-        Chart(store.records) { data in
+        Chart(store.chartRecords) { record in
             BarMark(
-                x: .value("Day", data.date, unit: .day),
-                y: .value("Step", data.value)
+                x: .value("Period", record.interval.start..<record.interval.end),
+                y: .value("Step", record.steps)
             )
         }
         .chartScrollTargetBehavior(
             .valueAligned(matching: DateComponents(hour: 0))
         )
         .chartXSelection(value: $store.selectedDate)
-        .chartScrollPosition(x: $store.scrollPosition)
+        .chartScrollPosition(x: $store.currentScrollPosition)
         .chartScrollableAxes(.horizontal)
         .chartXVisibleDomain(length: store.visibleChart.dateInterval.duration)
         .chartXAxis {
@@ -168,14 +168,14 @@ struct StepsHistoryChartView: View {
             }
         }
     }
-    
+    // TODO: 週・月・半年・年で個別に対応する必要がある
     private var selectionAnnotation: some View {
         VStack(alignment: .leading) {
             Text("合計")
                 .font(.caption)
                 .foregroundStyle(.gray)
             HStack(alignment: .lastTextBaseline) {
-                let step = Int(store.selectedRecord?.value ?? 0.0)
+                let step = Int(store.selectedRecord?.steps ?? 0.0)
                 Text("\(step)")
                     .font(.title2)
                 Text("歩")
@@ -183,10 +183,43 @@ struct StepsHistoryChartView: View {
             }
             .bold()
             
-            if let selectedDate = store.selectedDate {
-                Text(selectedDate, format: Date.FormatStyle(date: .numeric, time: .none))
+            if let record = store.selectedRecord {
+                let displayEnd = displayEndDate(for: record.interval)
+                if store.calendar.isDate(record.interval.start,inSameDayAs: displayEnd) {
+                    // 1日分なら開始日だけ表示
+                    Text(
+                        record.interval.start,
+                        format: .dateTime
+                            .month()
+                            .day()
+                            .locale(store.locale)
+                    )
                     .font(.caption)
                     .foregroundStyle(.gray)
+                } else {
+                    // 複数日なら範囲表示
+                    HStack(spacing: 0) {
+                        Text(
+                            record.interval.start,
+                            format: .dateTime
+                                .month()
+                                .day()
+                                .locale(store.locale)
+                        )
+
+                        Text(" ~ ")
+
+                        Text(
+                            displayEnd,
+                            format: .dateTime
+                                .month()
+                                .day()
+                                .locale(store.locale)
+                        )
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.gray)
+                }
             }
         }
         .padding(.horizontal, 8)
@@ -211,22 +244,32 @@ struct StepsHistoryChartView: View {
 
         return (startX + endX) / 2
     }
+    
+    private func displayEndDate(for interval: DateInterval) -> Date {
+        store.calendar.date(
+            byAdding: .day,
+            value: -1,
+            to: interval.end
+        ) ?? interval.start
+    }
 }
 
 private extension StepsHistoryChartView {
     @AxisContentBuilder
     var xAxisContent: some AxisContent {
         switch store.graphCategory {
-        case .week: weeklyXAxis
+        case .week: weekXAxis
+        case .month: monthXAxis
+        case .halfYear: halfYearXAxis
         default: longTermXAxis
         }
     }
     
     @AxisContentBuilder
-    var weeklyXAxis: some AxisContent {
+    var weekXAxis: some AxisContent {
         AxisMarks(values: .stride(by: .day)) { value in
             if let date = value.as(Date.self) {
-                let day = shortWeekday(for: date)
+                let day = date.formatted(DateFormatting.narrowWeekday)
                 if day != "月" {
                     AxisGridLine()
                     AxisValueLabel {
@@ -239,6 +282,31 @@ private extension StepsHistoryChartView {
                     AxisTick(stroke: StrokeStyle(lineWidth: 1))
                 }
             }
+        }
+    }
+    
+    @AxisContentBuilder
+    var monthXAxis: some AxisContent {
+        AxisMarks(values: .stride(by: .month)) { _ in
+            AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                .foregroundStyle(.gray.opacity(0.8))
+        }
+        
+        AxisMarks(values: .stride(by: .day, count: 7)) { value in
+            if value.as(Date.self) != nil {
+                AxisGridLine()
+                AxisTick()
+                AxisValueLabel(format: .dateTime.day().locale(Locale(identifier: "ja_JP")))
+            }
+        }
+    }
+    
+    @AxisContentBuilder
+    var halfYearXAxis: some AxisContent {
+        AxisMarks(values: .stride(by: .month)) { _ in
+            AxisGridLine()
+            AxisTick()
+            AxisValueLabel(format: .dateTime.month().locale(store.locale))
         }
     }
     
